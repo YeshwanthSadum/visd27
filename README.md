@@ -2,8 +2,8 @@
 
 # VISD27
 
-**An open framework for building video smoke and fire detection (VISD) that runs on the edge.**
-A deterministic detector controls the alarm. A local vision-language model explains it. The model is never in the alarm loop.
+Video smoke and fire detection for a small box next to the camera.
+Fixed rules decide the alarm. A local vision-language model describes each event, and it has no way to touch the alarm.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-4f46e5)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0f172a)
@@ -13,7 +13,7 @@ A deterministic detector controls the alarm. A local vision-language model expla
 
 <img src="docs/assets/demo.gif" alt="VISD27 dashboard: RT-DETR-L detects smoke behind a fence, the relay fires 0.4 s after smoke appears, and the local VLM adds a plain-language verdict to each event" width="100%">
 
-<sub>Recorded from the dashboard (4× speed). RT-DETR-L on a 320×240 CCTV clip: the relay fires at 6.4 s, 0.4 s after smoke appears. Qwen3-VL 4B then verifies each event locally and writes an advisory note. [Full-length video (MP4, 2:26)](docs/assets/demo.mp4)</sub>
+<sub>Dashboard recording at 4× speed. RT-DETR-L on a 320×240 CCTV clip fires the relay at 6.4 s, 0.4 s after smoke appears. Qwen3-VL 4B then checks each event on the same laptop and writes a short note. [Full video, MP4, 2:06](docs/assets/demo.mp4)</sub>
 
 </div>
 
@@ -21,25 +21,27 @@ A deterministic detector controls the alarm. A local vision-language model expla
 
 ## Why VISD27
 
-Video smoke detection is useful wherever point detectors are slow or don't work: warehouses, atriums, tunnels, car parks, outdoor yards. Building one is harder than training a fire/smoke YOLO model. A real system must:
+Cameras see smoke where ceiling detectors are slow or useless, in warehouses, atriums, tunnels, car parks and yards. Training a YOLO model on fire photos gets you a demo. It doesn't get you a detector you'd wire to a fire panel.
 
-1. **Decide the alarm predictably.** Same input, same output, explainable to an auditor.
-2. **Stay quiet around steam, headlights, dust and reflections** without missing real smoke.
-3. **Tell the operator what it sees**, quickly, so they can act.
-4. **Run on a small box next to the camera** with no cloud dependency.
+A detector you'd trust has to do four things. It has to make the same alarm decision every time for the same video, so someone can audit it. It has to ignore steam, headlights and reflections without missing real smoke. It has to tell the operator what it saw, fast. And it has to run next to the camera with no cloud.
 
-Open-source projects usually solve one of these. VISD27 tries to solve all four in one pipeline you can read, test and run on a laptop today, and is built to move onto an NVIDIA Jetson.
+Most open-source projects I found do one or two of these. VISD27 does all four in one pipeline you can read, test and run on a laptop today. The target is an NVIDIA Jetson, and getting there is still open work ([#1](../../issues/1), [#2](../../issues/2)).
 
-### Key differentiators
+The design choice that matters most is that the AI explains the alarm but never decides it. Generative models are good at describing a scene and bad at being predictable, so VISD27 keeps them away from the relay entirely.
 
-| | What VISD27 does | Why it matters |
-|---|---|---|
-| **Safety boundary in code** | Only Path A (detector → tracker → physics gate → rules R1/R2) can fire the relay. The VLM and the hard-negative memory have no reference to the relay object. Five safety invariants (INV-1 to INV-5) are enforced structurally and covered by tests. | You get generative-AI explanations without giving a probabilistic model control of a fire alarm. |
-| **Temporal + physics gating, not single-frame scores** | An IoU tracker scores each track over a 3 s window. A direction-agnostic physics gate (area growth, normalized optical flow, upward flow) must pass before any rule can fire. | One bright frame does not trigger an alarm. Smoke has to behave like smoke. |
-| **Governed false-alarm learning** | Operators teach nuisances (steam vent, headlights) into an OpenCLIP + FAISS memory. Every entry needs an author and an approver, expires after a TTL and is capped per camera. It can suppress repeat *notifications* only, never the relay. | The site gets quieter over time while the alarm path stays frozen and auditable. |
-| **Local VLM verification** | Qwen3-VL 4B via Ollama checks full-resolution crops at T-2 s, T-1 s and T0 plus a context frame, and adds site context ("white steam from the boiler pipe is normal"). It runs in a bounded, drop-oldest worker. | Operators get "dark smoke rising near the panel, growing" instead of a bare bounding box. A VLM timeout cannot delay the alarm. |
-| **Benchmarks that measure what matters** | Event-level metrics with calibration/test splits: time-to-detection, false alarms per camera-hour and missed hazards caused by the advisory path, not just mAP. | You can see whether a change makes the system faster or quieter, and whether it ever hid a real fire. |
-| **Edge-first and fully open** | 3 FPS sampling, pluggable detectors (YOLO11s or RT-DETR-L), local VLM, no cloud calls. Runs on a laptop GPU today. Jetson Orin is the target. | Data stays on site. Bandwidth and latency stay low. |
+### What's different
+
+**The relay is out of the AI's reach.** Only Path A can fire it: detector, then tracker, then physics gate, then rules R1/R2. The VLM and the hard-negative memory don't hold a reference to the relay object, and a test parses their imports to keep it that way. Five safety invariants (INV-1 to INV-5) are checked in `tests/`.
+
+**One bright frame can't raise an alarm.** The tracker scores each object over a 3 s window. A physics gate then checks that the box grows or that things move inside it. It looks at movement in any direction, so smoke pushed sideways by wind still counts.
+
+**Operators can teach it what's harmless, with a second signature.** Mark a steam vent as "not a fire" and similar pre-alarms on that camera stop pinging anyone. Each entry needs an author and an approver, expires after 30 days, and each camera holds at most 50. It mutes notifications only. A relay alarm can't be marked.
+
+**A local VLM writes the operator's note.** Qwen3-VL 4B (via Ollama) gets full-resolution crops from 2 s before, 1 s before and the moment of the event, plus the whole frame. It also reads plain-English site notes such as "white steam from the boiler pipe is normal". The operator sees "dark smoke rising near the panel, growing" instead of a bare box. It runs in a background queue of 4 that drops the oldest request, so a slow or crashed VLM can't delay anything.
+
+**The benchmark counts alarms, not boxes.** `eval/benchmark.py` reports time from smoke onset to alarm, false alarms per camera-hour, and how many real events the advisory parts hid. Tuning and test clips are kept separate. mAP alone can't tell you any of that.
+
+**Everything runs on one box.** The detector samples 3 frames per second. You can swap YOLO11s for RT-DETR-L with one flag. Nothing calls the cloud, so video stays on site.
 
 ### How it compares
 
@@ -53,7 +55,7 @@ Open-source projects usually solve one of these. VISD27 tries to solve all four 
 | Runs fully offline on one edge device | ✅ | ✅ | ✅ | needs a large GPU |
 | Built for fire/smoke | ✅ | ✅ | ❌ general NVR | ❌ general video |
 
-> **Honest scope.** VISD27 is a research and engineering framework, **not an approved fire detector**. It samples compressed video at 3 FPS and has no ≥25 FPS flame-flicker front end or thermal fusion. Treat all results as engineering evidence, not approval evidence.
+> VISD27 is **not an approved fire detector**. It samples compressed video at 3 FPS, so it can't see flame flicker ([#6](../../issues/6)), and it has no thermal input. The numbers below show the method works on a small test set. They aren't certification evidence.
 
 ---
 
@@ -85,9 +87,9 @@ flowchart LR
     style ADV fill:#f8fafc,stroke:#94a3b8,stroke-dasharray: 5 5
 ```
 
-**Path A** runs on every sampled frame. A track becomes an alarm only if it persists (≥5 of ~9 frames in 3 s), passes the physics gate, and then meets either **R1** (track score ≥ 0.80) or **R2** (score ≥ 0.40 held for 20 s). The relay is triggered *before* any advisory work is queued, and it latches until it is reset explicitly. There is no cooldown on the relay.
+Path A runs on every sampled frame. A track has to show up in at least 5 of the last ~9 frames and pass the physics gate. Then one of two rules fires the relay. R1 fires when the track score reaches 0.80. R2 fires when the score stays at or above 0.40 for 20 seconds straight. The pipeline triggers the relay before it queues any advisory work. Once on, the relay stays on until an operator resets it. There is no cooldown.
 
-**Advisory work** comes after the relay. Hard-negative memory can mute a repeat *notification* for a pre-alarm that matches an approved nuisance at the same place. The VLM gets the evidence crops and writes a short verdict ("smoke, hazardous · 0.83 · confirm and keep the alarm active"). If the VLM times out or returns garbage, the event is marked `unverified` and nothing else changes.
+The advisory steps run after that. Hard-negative memory can mute a repeat notification when a pre-alarm matches an approved nuisance in the same place. The VLM reads the evidence crops and writes a short verdict, for example "smoke, hazardous, 0.83, confirm and keep the alarm active". If it times out or returns garbage, the event stays `unverified` and nothing else changes.
 
 ### Safety invariants
 
@@ -101,14 +103,16 @@ flowchart LR
 
 ## Results
 
-Benchmark on fixed-camera CCTV clips from [Bilkent VisiFire](http://signal.ee.bilkent.edu.tr/VisiFire/Demo/SampleClips.html) (`eval/manifest_cctv.csv`, test split, 9 positive events). Path A only, laptop with a 6 GB NVIDIA GPU:
+These numbers come from the test split of `eval/manifest_cctv.csv`, fixed-camera clips from [Bilkent VisiFire](http://signal.ee.bilkent.edu.tr/VisiFire/Demo/SampleClips.html) with 9 fire or smoke events. Only Path A ran, on a laptop with a 6 GB NVIDIA GPU.
 
 | Detector | Relay recall | Relay precision | False relays | Time to relay (median) | Path A latency / frame |
 |---|---|---|---|---|---|
 | RT-DETR-L | 0.67 (6/9) | 0.86 | 1 | 0.73 s | 125 ms (mean) |
 | YOLO11s | 0.11 (1/9) | 1.00 | 0 | 96.7 s | 19.5 ms (mean) |
 
-In both runs the advisory path caused **0 missed hazards**, which is what INV-1 requires. The test set is small (9 positives, under 0.1 negative camera-hours), so read these numbers as a smoke test of the method, not as performance claims. The full tables are in [`data/logs/eval_summary_cctv_det_rtdetr.md`](data/logs/eval_summary_cctv_det_rtdetr.md) and [`…_yolo.md`](data/logs/eval_summary_cctv_det_yolo.md). Both detectors use community weights trained on generic fire images, so the first thing to improve is CCTV-specific training data. See [Contributing](#contributing).
+RT-DETR-L caught two thirds of the events with one false relay. YOLO11s is six times faster but missed almost everything on these grainy 320×240 clips. Neither result is good enough yet. Both detectors use community weights trained on internet fire photos, and better CCTV training data ([#4](../../issues/4)) is the obvious next step.
+
+In both runs the advisory parts hid 0 real events, which is what INV-1 promises. Nine events is a tiny test set, so treat these as a sanity check, not a performance claim ([#5](../../issues/5)). Full tables are in [`eval_summary_cctv_det_rtdetr.md`](data/logs/eval_summary_cctv_det_rtdetr.md) and [`eval_summary_cctv_det_yolo.md`](data/logs/eval_summary_cctv_det_yolo.md).
 
 <p align="center"><a href="docs/poster/poster.png"><img src="docs/poster/poster.png" alt="VISD27 poster" width="60%"></a><br/><sub>Project poster (<a href="docs/poster/poster.pdf">PDF</a>)</sub></p>
 
@@ -125,7 +129,7 @@ In both runs the advisory path caused **0 missed hazards**, which is what INV-1 
 | [Ollama](https://ollama.com) | Recent release with Qwen3-VL support (only for the VLM) | |
 | Disk | ~8 GB (PyTorch, weights, VLM, sample clips) | |
 
-Edge target: **NVIDIA Jetson Orin Nano / Orin NX** (JetPack 6) next to an IP camera, e.g. a Bosch AVIOTEC 8000i IR or any ONVIF/RTSP camera. The pipeline runs on the laptop today. Jetson packaging (TensorRT engines, container, memory budget) is open work. See [Help wanted](#help-wanted).
+The target device is an NVIDIA Jetson Orin Nano or Orin NX on JetPack 6, wired to an IP camera such as a Bosch AVIOTEC 8000i IR or any ONVIF/RTSP camera. Today the pipeline runs on a laptop. Nobody has built the Jetson TensorRT engines, container or memory budget yet. See [Help wanted](#help-wanted).
 
 ## Installation
 
@@ -165,19 +169,19 @@ python ui/server.py --no-vlm               # Path A + hard-negative memory only
 python ui/server.py --config configs/site.yaml   # per-site config (or set VISD_CONFIG)
 ```
 
-On Windows, `scripts\start_dashboard.bat` starts the server (using `.venv` if present, or `%VISD_PYTHON%`) and opens the browser.
+On Windows, `scripts\start_dashboard.bat` starts the server and opens the browser. It uses `.venv` if it exists, or the Python in `%VISD_PYTHON%`.
 
 What to try in the **Try** tab:
 
 1. **Run one clip.** Pick `sBehindtheFence.avi`, choose **RT-DETR-L** and press **Run detection** (or `Enter`). Relay alarms (red) and pre-alarms (amber) appear on the timeline and in **Events**. Smoke starts at 6.0 s.
-2. **Compare detectors.** Run the same clip with **YOLO11s**. It is faster and usually fires much later on these low-resolution clips.
+2. **Compare detectors.** Run the same clip with **YOLO11s**. It is faster, and on these low-resolution clips it usually fires much later or not at all.
 3. **Verify with the VLM.** Press **Verify N events with VLM** after a run (~15 s per event), or switch on **Verify with VLM as events happen**. Verdicts are advisory.
 4. **Batch.** Tick several clips and press **Detect N clips**, then open **Results** for the scoreboard.
 5. **Your own videos.** Drag videos or a folder onto the page. The sub-folder name becomes the camera id. Uploads are deleted when the server stops.
 6. **Teach a false alarm.** On a pre-alarm that is not a fire, click **Not a fire? Teach it…** and enter a reason, an author and an approver. Similar pre-alarms on that camera stop notifying. Relay alarms cannot be marked. Review the entries in **Hard negatives**.
 7. **Benchmarks.** Compare the saved YOLO and RT-DETR results, or start a new run.
 
-Only one GPU job runs at a time (a detection run, a VLM pass or a benchmark).
+The server runs one GPU job at a time. A detection run, a VLM pass and a benchmark each wait for the other to finish.
 
 ### Headless / scripting
 
@@ -191,9 +195,9 @@ python scripts/hnm_check.py <nuisance_clip> <real_smoke_clip>                   
 
 ### Configuration
 
-**Full parameter reference and tuning guide: [docs/configuration.md](docs/configuration.md).** Every key, its default, its valid range, which way to move it, and recipes for common problems (missed fires, false relays, noisy notifications, slow edge devices).
+[docs/configuration.md](docs/configuration.md) lists every key with its default and valid range, and says which way to move it. It also has recipes for missed fires, false relays, noisy notifications and slow edge devices.
 
-Everything is in [`config.yaml`](config.yaml): sampling rate, detector backend and weights, tracker and physics-gate thresholds, R1/R2 rule parameters, hard-negative governance (TTL, cap, approver), VLM model, timeout and **site context** lines that are passed to the VLM. Confidence scales differ between detectors, so re-check the R1/R2/pre-alarm thresholds (the benchmark with `--calibrate` helps) when you switch detectors.
+All settings live in [`config.yaml`](config.yaml). That covers the sampling rate, the detector and its weights, tracker and physics-gate thresholds, the R1/R2 rules, hard-negative limits, the VLM model and timeout, and the site notes the VLM reads. The two detectors score confidence differently. When you switch detectors, re-check the R1, R2 and pre-alarm thresholds. Running the benchmark with `--calibrate` helps.
 
 ---
 
@@ -238,26 +242,28 @@ visd27/
 
 ## Help wanted
 
-These are good places to start. Each has an issue with more detail:
+Each item has an issue with background and step-by-step tasks.
 
-- **Simulate the Jetson pipeline on a laptop.** RTSP via MediaMTX, TensorRT FP16 RT-DETR-L, and a memory-capped Docker container that mimics a 4 GB Orin Nano.
-- **Run on a real Jetson Orin.** JetPack container, TensorRT engines, measured latency and memory.
-- **CCTV training data.** Fine-tune the detector on fixed-camera smoke, synthetic smoke on real backgrounds, and hard negatives.
-- **Bigger benchmark.** More labelled CCTV clips and negative camera-hours, so the numbers mean something.
-- **Flame-flicker front end** (≥25 FPS) and optional thermal fusion.
-- **Hardware relay / ONVIF / VMS outputs** that replace `relay_mock.py`.
+- [#1](../../issues/1) Test the Jetson setup on a laptop with a fake RTSP camera, TensorRT and a memory limit.
+- [#2](../../issues/2) Run VISD27 on a real Jetson Orin and report speed and memory.
+- [#3](../../issues/3) Fix the missed alarm on `fire_1838133792.mp4`, where big smoke fails the gate and flame tracks keep splitting.
+- [#4](../../issues/4) Train a detector on real CCTV footage and publish it with a licence.
+- [#5](../../issues/5) Add labelled test videos. No coding needed, and it's a good first contribution.
+- [#6](../../issues/6) Detect flame flicker to cut false alarms from lamps and headlights.
+- [#7](../../issues/7) Connect a physical relay, a fault output and VMS events.
+- [#8](../../issues/8) Write a one-command start script for Linux and Jetson. Also a good first contribution.
 
 ## Contributing
 
-Contributions are welcome: code, data, benchmarks, docs and hardware reports. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. The one rule that is not up for negotiation: **nothing advisory may ever reach the relay.** PRs that touch `pipeline.py`, `path_a_detector.py` or `relay_mock.py` must keep `tests/test_safety_invariant.py` green and explain why the change is safe.
+Code, data, benchmarks, docs and hardware reports are all welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. One rule isn't negotiable: nothing advisory may ever reach the relay. A PR that touches `pipeline.py`, `path_a_detector.py` or `relay_mock.py` has to keep `tests/test_safety_invariant.py` passing and explain why the change is safe.
 
 ## Licensing
 
-VISD27's own code is released under the **MIT licence** (see [LICENSE](LICENSE)).
+VISD27's own code is MIT licensed, see [LICENSE](LICENSE).
 
-> **Ultralytics is AGPL-3.0.** The default detectors (YOLO11s, RT-DETR-L) run through the `ultralytics` package. If you distribute or offer a network service that includes Ultralytics, the AGPL applies to that combination, unless you hold an Ultralytics Enterprise licence. For a fully permissive stack, swap in a detector under a permissive licence (the backend is pluggable in `src/path_a_detector.py`).
+> Ultralytics is AGPL-3.0. The default detectors, YOLO11s and RT-DETR-L, run through the `ultralytics` package. If you ship VISD27 with Ultralytics, or offer it as a network service, the AGPL covers that combination unless you hold an Ultralytics Enterprise licence. For a fully permissive stack, plug a permissively licensed detector into `src/path_a_detector.py`.
 
-Third-party models and data have their own terms. Check them before using anything beyond local testing:
+Models and data have their own terms. Check them before using anything beyond local testing:
 
 | Asset | Source | Notes |
 |---|---|---|
@@ -269,4 +275,4 @@ Third-party models and data have their own terms. Check them before using anythi
 | CCTV test clips | [Bilkent VisiFire](http://signal.ee.bilkent.edu.tr/VisiFire/Demo/SampleClips.html) | Research samples (Töreyin et al.). Ask the authors before other use |
 | Web test clips | [zwanderer/smolvlm2-fire-videos](https://huggingface.co/datasets/zwanderer/smolvlm2-fire-videos) | Pipeline smoke test only |
 
-> VISD27 is not a certified fire detection product and must not replace an approved fire alarm system.
+> VISD27 is not a certified fire detector. Don't use it in place of an approved fire alarm system.
