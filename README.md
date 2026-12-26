@@ -11,7 +11,7 @@ Fixed rules decide the alarm. A local vision-language model describes each event
 ![Offline](https://img.shields.io/badge/runs-100%25%20offline-15803d)
 [![Contributions welcome](https://img.shields.io/badge/contributions-welcome-f59e0b)](CONTRIBUTING.md)
 
-<img src="docs/assets/demo.gif" alt="VISD27 dashboard: RT-DETR-L detects smoke behind a fence, the relay fires 0.4 s after smoke appears, and the local VLM adds a plain-language verdict to each event" width="100%">
+<img src="https://cdn.jsdelivr.net/gh/YeshwanthSadum/visd27@main/docs/assets/demo.gif" alt="VISD27 dashboard: RT-DETR-L detects smoke behind a fence, the relay fires 0.4 s after smoke appears, and the local VLM adds a plain-language verdict to each event" width="100%">
 
 <sub>Dashboard recording at 4× speed. RT-DETR-L on a 320×240 CCTV clip fires the relay at 6.4 s, 0.4 s after smoke appears. Qwen3-VL 4B then checks each event on the same laptop and writes a short note. [Full video, MP4, 2:06](docs/assets/demo.mp4)</sub>
 
@@ -114,7 +114,7 @@ RT-DETR-L caught two thirds of the events with one false relay. YOLO11s is six t
 
 In both runs the advisory parts hid 0 real events, which is what INV-1 promises. Nine events is a tiny test set, so treat these as a sanity check, not a performance claim ([#5](../../issues/5)). Full tables are in [`eval_summary_cctv_det_rtdetr.md`](data/logs/eval_summary_cctv_det_rtdetr.md) and [`eval_summary_cctv_det_yolo.md`](data/logs/eval_summary_cctv_det_yolo.md).
 
-<p align="center"><a href="docs/poster/poster.png"><img src="docs/poster/poster.png" alt="VISD27 poster" width="60%"></a><br/><sub>Project poster (<a href="docs/poster/poster.pdf">PDF</a>)</sub></p>
+<p align="center"><a href="docs/poster/poster.png"><img src="https://cdn.jsdelivr.net/gh/YeshwanthSadum/visd27@main/docs/poster/poster.png" alt="VISD27 poster" width="60%"></a><br/><sub>Project poster (<a href="docs/poster/poster.pdf">PDF</a>)</sub></p>
 
 ---
 
