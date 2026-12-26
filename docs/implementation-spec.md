@@ -577,6 +577,7 @@ python eval/benchmark.py --manifest eval/manifest_cctv.csv [--detector yolo|rtde
 
 | Component | Licence | Implication |
 | --- | --- | --- |
+| VISD27's own code | AGPL-3.0-only | Distributing it, or offering a modified version over a network, requires sharing the complete source under the same licence |
 | Ultralytics YOLO11 (code and official weights) | AGPL-3.0 | Commercial or product use requires an Ultralytics Enterprise licence or a different detector (e.g., an in-house or permissively licensed model) |
 | `leeyunjai/yolo11-firedetect` weights | Not stated; training data not stated | Demo only. No performance claims |
 | D-Fire and other public datasets | Check each dataset's terms | Verify before training any model intended for product |

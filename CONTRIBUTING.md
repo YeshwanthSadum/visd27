@@ -87,4 +87,4 @@ If you find a way for advisory code to affect the relay, or any other safety or 
 
 Be respectful and constructive. This project follows the [Contributor Covenant v2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
 
-By contributing, you agree that your contributions are licensed under the project's [MIT licence](LICENSE).
+By contributing, you agree that your contributions are licensed under the project's [AGPL-3.0 licence](LICENSE) (`AGPL-3.0-only`).
