@@ -5,7 +5,7 @@
 Video smoke and fire detection for a small box next to the camera.
 A frozen object detector plus fixed rules raise the alarm. A local vision-language model (VLM) describes each event, and it has no way to touch the alarm.
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-4f46e5)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-4f46e5)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0f172a)
 ![Edge: NVIDIA Jetson](https://img.shields.io/badge/edge-NVIDIA%20Jetson-76b900)
 ![Offline](https://img.shields.io/badge/runs-100%25%20offline-15803d)
@@ -265,9 +265,9 @@ Code, data, benchmarks, docs and hardware reports are all welcome. Read [CONTRIB
 
 ## Licensing
 
-VISD27's own code is MIT licensed, see [LICENSE](LICENSE).
+Copyright (c) 2026 VISD27 contributors. VISD27's own code is licensed under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`), see [LICENSE](LICENSE). If you distribute VISD27, or let people use a modified version over a network, you must offer them the complete source under the same licence.
 
-> Ultralytics is AGPL-3.0. The default detectors, YOLO11s and RT-DETR-L, run through the `ultralytics` package. If you ship VISD27 with Ultralytics, or offer it as a network service, the AGPL covers that combination unless you hold an Ultralytics Enterprise licence. For a fully permissive stack, plug a permissively licensed detector into `src/path_a_detector.py`.
+> Ultralytics is also AGPL-3.0. The default detectors, YOLO11s and RT-DETR-L, run through the `ultralytics` package. An Ultralytics Enterprise licence covers only Ultralytics' code, not VISD27's, and swapping the detector in `src/path_a_detector.py` doesn't change VISD27's own licence.
 
 Models and data have their own terms. Check them before using anything beyond local testing:
 
