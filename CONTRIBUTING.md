@@ -1,6 +1,6 @@
 # Contributing to VISD27
 
-Thanks for helping. VISD27 sits close to a safety function, so this guide is a bit stricter than most. Please read it before your first PR.
+Thanks for helping. VISD27 drives a fire alarm output, so this guide is a bit stricter than most. Please read it before your first PR.
 
 ## Ways to contribute
 

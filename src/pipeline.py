@@ -220,7 +220,7 @@ class Pipeline:
         latest = ring_buffer.latest()
         crop_path = self.save_full_res_crop(latest, candidate.bbox, candidate.event_id)
 
-        # ---------------- Safety function (Path A only, synchronous) ----------------
+        # ---------------- Alarm path (Path A only, synchronous) ----------------
         if candidate.relay_rule is not None:
             record = AlertRecord(**self._base(candidate), decision=AlertDecision.RELAY_ALARM,
                                  relay_fired=True, relay_rule=candidate.relay_rule,

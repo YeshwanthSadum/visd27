@@ -34,7 +34,7 @@ class RelayRule(str, Enum):
 
 
 class AlertDecision(str, Enum):
-    # Safety function (Path A only)
+    # Alarm path (Path A only)
     RELAY_ALARM = "RELAY_ALARM"
     # Operator notifications (advisory)
     PRE_ALARM_VLM_CONFIRMED = "PRE_ALARM_VLM_CONFIRMED"

@@ -3,7 +3,7 @@
 # VISD27
 
 Video smoke and fire detection for a small box next to the camera.
-Fixed rules decide the alarm. A local vision-language model describes each event, and it has no way to touch the alarm.
+A frozen object detector plus fixed rules raise the alarm. A local vision-language model (VLM) describes each event, and it has no way to touch the alarm.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-4f46e5)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0f172a)
@@ -17,6 +17,14 @@ Fixed rules decide the alarm. A local vision-language model describes each event
 
 </div>
 
+## What's inside
+
+The poster shows how the pieces fit: the alarm path, the wall between it and the advisory parts, the hard-negative memory, the VLM's evidence and the benchmark results. Click it for the full-size image.
+
+<a href="docs/poster/poster.png"><img src="https://cdn.jsdelivr.net/gh/YeshwanthSadum/visd27@main/docs/poster/poster.png" alt="VISD27 poster: architecture, alarm path, safety boundary, hard-negative memory, VLM annotation, results and edge deployment" width="100%"></a>
+
+<sub>A0 landscape poster. Also as [PDF](docs/poster/poster.pdf) and [HTML](docs/poster/poster.html).</sub>
+
 ---
 
 ## Why VISD27
@@ -27,17 +35,17 @@ A detector you'd trust has to do four things. It has to make the same alarm deci
 
 Most open-source projects I found do one or two of these. VISD27 does all four in one pipeline you can read, test and run on a laptop today. The target is an NVIDIA Jetson, and getting there is still open work ([#1](../../issues/1), [#2](../../issues/2)).
 
-The design choice that matters most is that the AI explains the alarm but never decides it. Generative models are good at describing a scene and bad at being predictable, so VISD27 keeps them away from the relay entirely.
+The design choice that matters most is which models may decide the alarm. The alarm path uses a learned detector, so it is still a statistical model that can miss a fire or flag a lamp. But its weights are frozen, its output is a box and a score, and everything after it is a hand-written rule you can read and unit-test. The same video with the same weights and config gives the same decision. A generative VLM is different. Its output is free text that changes with the prompt, the model version and the site notes, and it can hallucinate. So VISD27 lets the VLM describe events and keeps it away from the relay.
 
 ### What's different
 
-**The relay is out of the AI's reach.** Only Path A can fire it: detector, then tracker, then physics gate, then rules R1/R2. The VLM and the hard-negative memory don't hold a reference to the relay object, and a test parses their imports to keep it that way. Five safety invariants (INV-1 to INV-5) are checked in `tests/`.
+**The relay is out of the VLM's reach.** Only Path A can fire it. That is the detector, then the tracker, then the motion gate, then rules R1/R2. The VLM and the hard-negative memory don't hold a reference to the relay object, and a test parses their imports to keep it that way. Five safety invariants (INV-1 to INV-5) are checked in `tests/`.
 
-**One bright frame can't raise an alarm.** The tracker scores each object over a 3 s window. A physics gate then checks that the box grows or that things move inside it. It looks at movement in any direction, so smoke pushed sideways by wind still counts.
+**One bright frame can't raise an alarm.** The tracker scores each object over a 3 s window. A gate of hand-tuned motion heuristics then checks that the box grows or that optical flow inside it is large enough. The code calls it the "physics gate", but it is a heuristic, not a physical model. It counts movement in any direction, so smoke pushed sideways by wind still passes.
 
-**Operators can teach it what's harmless, with a second signature.** Mark a steam vent as "not a fire" and similar pre-alarms on that camera stop pinging anyone. Each entry needs an author and an approver, expires after 30 days, and each camera holds at most 50. It mutes notifications only. A relay alarm can't be marked.
+**Operators can label nuisances, with a second signature.** Mark a steam vent as "not a fire" and similar pre-alarms on that camera stop pinging anyone. Nothing is retrained. VISD27 stores an OpenCLIP embedding of the crop and later does a nearest-neighbour lookup (cosine similarity plus box overlap) against these labelled false positives. Each entry needs an author and an approver, expires after 30 days, and each camera holds at most 50. It mutes notifications only. A relay alarm can't be marked.
 
-**A local VLM writes the operator's note.** Qwen3-VL 4B (via Ollama) gets full-resolution crops from 2 s before, 1 s before and the moment of the event, plus the whole frame. It also reads plain-English site notes such as "white steam from the boiler pipe is normal". The operator sees "dark smoke rising near the panel, growing" instead of a bare box. It runs in a background queue of 4 that drops the oldest request, so a slow or crashed VLM can't delay anything.
+**A local VLM writes the operator's note, as a second opinion.** Qwen3-VL 4B (via Ollama) gets full-resolution crops from 2 s before, 1 s before and the moment of the event, plus the whole frame. It also reads plain-English site notes such as "white steam from the boiler pipe is normal". The operator sees "dark smoke rising near the panel, growing" instead of a bare box. Its verdict is advisory and can be wrong. It runs in a background queue of 4 that drops the oldest request, so a slow or crashed VLM can't delay anything.
 
 **The benchmark counts alarms, not boxes.** `eval/benchmark.py` reports time from smoke onset to alarm, false alarms per camera-hour, and how many real events the advisory parts hid. Tuning and test clips are kept separate. mAP alone can't tell you any of that.
 
@@ -47,10 +55,10 @@ The design choice that matters most is that the AI explains the alarm but never 
 
 | | VISD27 | Fire/smoke YOLO demos | Frigate NVR + GenAI | NVIDIA VSS blueprint |
 |---|:-:|:-:|:-:|:-:|
-| Deterministic alarm rules, separate from AI | ✅ | ❌ score threshold | ❌ | ❌ |
-| Temporal tracking + physics gate for smoke | ✅ | ❌ | partial (motion) | partial (tracker) |
-| VLM explanation, kept out of the alarm path | ✅ | ❌ | ✅ (no alarm path) | ✅ (VLM verifies alerts) |
-| Learned nuisance suppression with approval + TTL | ✅ | ❌ | ❌ | ❌ |
+| Alarm decided by a frozen detector + fixed, testable rules, with no generative model in the loop | ✅ | ❌ single score threshold | ❌ | ❌ |
+| Temporal tracking + motion/growth heuristics for smoke | ✅ | ❌ | partial (motion) | partial (tracker) |
+| VLM description, kept out of the alarm path | ✅ | ❌ | ✅ (no alarm path) | ❌ (VLM filters alerts) |
+| Nuisance suppression by embedding retrieval, with approval + expiry | ✅ | ❌ | ❌ | ❌ |
 | Event-level benchmark (TTD, FA/camera-hour) | ✅ | ❌ | ❌ | ❌ |
 | Runs fully offline on one edge device | ✅ | ✅ | ✅ | needs a large GPU |
 | Built for fire/smoke | ✅ | ✅ | ❌ general NVR | ❌ general video |
@@ -66,9 +74,9 @@ flowchart LR
     CAM["IP camera<br/>RTSP / file"] --> ING["Ingestion<br/>3 FPS sampler<br/>+ ring buffer"]
     ING --> DET
 
-    subgraph A["Path A: safety function (deterministic)"]
+    subgraph A["Path A: alarm path (frozen detector + fixed rules)"]
         DET["Detector<br/>YOLO11s or RT-DETR-L"] --> TRK["IoU tracker<br/>track score"]
-        TRK --> PHY["Physics gate<br/>growth · flow · upward flow"]
+        TRK --> PHY["Motion gate (heuristic)<br/>growth · flow · upward flow"]
         PHY --> RULES{"R1 high conf<br/>R2 sustained"}
     end
 
@@ -76,7 +84,7 @@ flowchart LR
     RULES -- pre-alarm / alarm event --> HNM
 
     subgraph ADV["Advisory (can never touch the relay)"]
-        HNM["Hard-negative memory<br/>OpenCLIP + FAISS<br/>approver · TTL · cap"] --> VLM["Path B: local VLM<br/>Qwen3-VL 4B via Ollama"]
+        HNM["Hard-negative memory<br/>OpenCLIP embeddings + FAISS k-NN<br/>approver · TTL · cap"] --> VLM["Path B: local VLM<br/>Qwen3-VL 4B via Ollama"]
     end
 
     VLM --> UI["Operator dashboard<br/>React + FastAPI"]
@@ -87,9 +95,9 @@ flowchart LR
     style ADV fill:#f8fafc,stroke:#94a3b8,stroke-dasharray: 5 5
 ```
 
-Path A runs on every sampled frame. A track has to show up in at least 5 of the last ~9 frames and pass the physics gate. Then one of two rules fires the relay. R1 fires when the track score reaches 0.80. R2 fires when the score stays at or above 0.40 for 20 seconds straight. The pipeline triggers the relay before it queues any advisory work. Once on, the relay stays on until an operator resets it. There is no cooldown.
+Path A runs on every sampled frame. A track has to show up in at least 5 of the last ~9 frames and pass the motion gate. Then one of two rules fires the relay. The track score is the mean of the track's top 3 detector confidences in the window. These confidences are uncalibrated model scores, not probabilities. R1 fires when the track score reaches 0.80. R2 fires when the score stays at or above 0.40 for 20 seconds straight. The pipeline triggers the relay before it queues any advisory work. Once on, the relay stays on until an operator resets it. There is no cooldown.
 
-The advisory steps run after that. Hard-negative memory can mute a repeat notification when a pre-alarm matches an approved nuisance in the same place. The VLM reads the evidence crops and writes a short verdict, for example "smoke, hazardous, 0.83, confirm and keep the alarm active". If it times out or returns garbage, the event stays `unverified` and nothing else changes.
+The advisory steps run after that. Hard-negative memory can mute a repeat notification when a pre-alarm matches an approved nuisance in the same place. The VLM reads the evidence crops and writes a short advisory verdict, for example "smoke, hazardous, 0.83, confirm and keep the alarm active". If it times out or returns garbage, the event stays `unverified` and nothing else changes.
 
 ### Safety invariants
 
@@ -113,8 +121,6 @@ These numbers come from the test split of `eval/manifest_cctv.csv`, fixed-camera
 RT-DETR-L caught two thirds of the events with one false relay. YOLO11s is six times faster but missed almost everything on these grainy 320×240 clips. Neither result is good enough yet. Both detectors use community weights trained on internet fire photos, and better CCTV training data ([#4](../../issues/4)) is the obvious next step.
 
 In both runs the advisory parts hid 0 real events, which is what INV-1 promises. Nine events is a tiny test set, so treat these as a sanity check, not a performance claim ([#5](../../issues/5)). Full tables are in [`eval_summary_cctv_det_rtdetr.md`](data/logs/eval_summary_cctv_det_rtdetr.md) and [`eval_summary_cctv_det_yolo.md`](data/logs/eval_summary_cctv_det_yolo.md).
-
-<p align="center"><a href="docs/poster/poster.png"><img src="https://cdn.jsdelivr.net/gh/YeshwanthSadum/visd27@main/docs/poster/poster.png" alt="VISD27 poster" width="60%"></a><br/><sub>Project poster (<a href="docs/poster/poster.pdf">PDF</a>)</sub></p>
 
 ---
 
@@ -175,10 +181,10 @@ What to try in the **Try** tab:
 
 1. **Run one clip.** Pick `sBehindtheFence.avi`, choose **RT-DETR-L** and press **Run detection** (or `Enter`). Relay alarms (red) and pre-alarms (amber) appear on the timeline and in **Events**. Smoke starts at 6.0 s.
 2. **Compare detectors.** Run the same clip with **YOLO11s**. It is faster, and on these low-resolution clips it usually fires much later or not at all.
-3. **Verify with the VLM.** Press **Verify N events with VLM** after a run (~15 s per event), or switch on **Verify with VLM as events happen**. Verdicts are advisory.
+3. **Get the VLM's second opinion.** Press **Verify N events with VLM** after a run (~15 s per event), or switch on **Verify with VLM as events happen**. The verdicts are advisory and can be wrong.
 4. **Batch.** Tick several clips and press **Detect N clips**, then open **Results** for the scoreboard.
 5. **Your own videos.** Drag videos or a folder onto the page. The sub-folder name becomes the camera id. Uploads are deleted when the server stops.
-6. **Teach a false alarm.** On a pre-alarm that is not a fire, click **Not a fire? Teach it…** and enter a reason, an author and an approver. Similar pre-alarms on that camera stop notifying. Relay alarms cannot be marked. Review the entries in **Hard negatives**.
+6. **Label a false alarm.** On a pre-alarm that is not a fire, click **Not a fire? Teach it…** and enter a reason, an author and an approver. VISD27 stores the crop's embedding, and similar pre-alarms on that camera stop notifying. No model is retrained. Relay alarms cannot be marked. Review the entries in **Hard negatives**.
 7. **Benchmarks.** Compare the saved YOLO and RT-DETR results, or start a new run.
 
 The server runs one GPU job at a time. A detection run, a VLM pass and a benchmark each wait for the other to finish.

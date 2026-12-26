@@ -5,7 +5,7 @@
 > **v1.1 changes:**
 > * Path B (VLM) and hard-negative memory are advisory only: they never set `relay_fired`.
 > * The relay fires before any VLM call.
-> * Added a deterministic sustained-candidate relay rule (R2) to Path A.
+> * Added a fixed sustained-candidate relay rule (R2) to Path A.
 > * Per-track debounce and an async VLM worker.
 > * The VLM gets full-resolution crops instead of a downscaled 2×2 grid.
 > * Normalized, direction-agnostic physics gate.
@@ -21,7 +21,7 @@
 The POC implements the VISD27 software architecture on prerecorded surveillance videos (`.mp4`) or local RTSP streams:
 
 1. **Ingestion & Ring Buffer:** decodes at source rate, samples frames at `3 FPS` for the detector, and keeps a rolling 10-second buffer.
-2. **Path A (Deterministic Safety Function):** a **YOLO11s** fire/smoke detector, an IoU tracker with a **track-level score**, and a **temporal physics gate** (persistence, robust area growth, normalized optical flow). Two deterministic relay rules: **R1 high-confidence** and **R2 sustained**. Only Path A can fire the (mocked) fire relay.
+2. **Path A (alarm path: frozen detector + fixed rules):** a **YOLO11s** fire/smoke detector, an IoU tracker with a **track-level score**, and a **temporal physics gate** (persistence, robust area growth, normalized optical flow). Two fixed relay rules: **R1 high-confidence** and **R2 sustained**. Only Path A can fire the (mocked) fire relay. The detector is a learned, probabilistic model, so Path A can still miss fires or raise false alarms. What separates it from Path B is that its weights are frozen and versioned, its output is bounded (boxes + uncalibrated confidence scores), and every step after the detector is a hand-written rule with unit tests. Given the same frames, weights and config, it returns the same decision.
 3. **Hard-Negative Memory (Advisory):** **OpenCLIP** embeddings + **FAISS** (or NumPy cosine similarity) to suppress recurring nuisance **notifications**, with governance (approver, TTL, cap, log).
 4. **Path B (Advisory Edge VLM):** a local VLM (**Qwen3-VL 4B Instruct** via Ollama) on full-resolution candidate crops plus one context frame, conditioned on plain-English site context. It returns a Pydantic-validated JSON verdict that sets notification priority and summary text only. It runs in a background worker, once per track.
 5. **Operator UI & Evaluation Harness:** a **React + FastAPI** dashboard and an offline, event-level benchmark.
@@ -153,11 +153,11 @@ path_a:
   persistence_window_sec: 3.0
   min_persistence_frames: 5        # Out of ~9 frames in 3 s at 3 FPS
   track_score_top_k: 3             # Track score = mean of top-k confidences in window
-  # Physics gate (normalized, direction-agnostic)
+  # "Physics gate": hand-tuned motion/growth heuristics (normalized, direction-agnostic), not a physical model
   min_area_growth_ratio: 1.15      # median(last third) / median(first third) of box areas
   min_flow_norm: 0.010             # mean flow magnitude / bbox diagonal, per sampled frame
   min_upward_flow_norm: 0.005      # mean (-dy) / bbox diagonal
-  # Relay rules (deterministic; only Path A)
+  # Relay rules: fixed thresholds on the track score (only Path A can fire the relay)
   relay_rules:
     r1_high_conf_score: 0.80       # R1: track score >= this and gate passed
     r2_low_conf_score: 0.40        # R2: track score >= this continuously ...
@@ -231,7 +231,7 @@ class RelayRule(str, Enum):
     R2_SUSTAINED = "R2_SUSTAINED"
 
 class AlertDecision(str, Enum):
-    # Safety function (Path A only)
+    # Alarm path (Path A only)
     RELAY_ALARM = "RELAY_ALARM"
     # Operator notifications (advisory)
     PRE_ALARM_VLM_CONFIRMED = "PRE_ALARM_VLM_CONFIRMED"
@@ -340,7 +340,7 @@ class AlertRecord(BaseModel):
    * Optical flow: crop `prev_packet.frame_bgr` and `packet.frame_bgr` to the current bbox with 10% padding, convert to grayscale, and run `cv2.calcOpticalFlowFarneback`. Then compute `mean_flow_norm = mean(hypot(dx, dy)) / bbox.diagonal` and `mean_upward_flow_norm = -mean(dy) / bbox.diagonal`.
    * `passed_physics_gate = persisted_frames >= min_persistence_frames and (area_growth_ratio >= min_area_growth_ratio or mean_flow_norm >= min_flow_norm or mean_upward_flow_norm >= min_upward_flow_norm)`.
    * The gate is direction-agnostic on purpose: smoke under a ceiling or in wind moves sideways.
-5. **Relay rules (deterministic):**
+5. **Relay rules (fixed thresholds):**
    * **R1:** `passed_physics_gate and track_score >= r1_high_conf_score`.
    * **R2:** while `passed_physics_gate and track_score >= r2_low_conf_score`, keep `sustained_since_ts`; reset it to `None` when the condition fails. Fire when `now - sustained_since_ts >= r2_sustain_sec`.
 6. **Emission (per-track debounce):** a track emits a `CandidateEvent` **only on state transitions**:
@@ -433,7 +433,7 @@ t0 = time.perf_counter()
 latest = ring_buffer.latest()
 crop_path = save_full_res_crop(latest, candidate.bbox, candidate.event_id)
 
-# ---------------- Safety function (Path A only, synchronous) ----------------
+# ---------------- Alarm path (Path A only, synchronous) ----------------
 if candidate.relay_rule is not None:
     record = AlertRecord(..., decision=AlertDecision.RELAY_ALARM,
                          relay_fired=True, relay_rule=candidate.relay_rule,

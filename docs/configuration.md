@@ -20,7 +20,7 @@ Every behaviour of VISD27 is controlled from one YAML file, [`config.yaml`](../c
 | `VISD_CONFIG=<file>` env var | Every process started from this shell, including benchmarks the dashboard launches | `VISD_CONFIG=configs/tunnel.yaml python ui/server.py` |
 | `--detector yolo\|rtdetr` | Overrides `path_a.detector` only | `python ui/server.py --detector rtdetr` |
 | `--no-vlm`, `--no-hnm` | Switch off Path B or the hard-negative memory | `python scripts/smoke_run.py clip.mp4 --no-vlm` |
-| Dashboard | Hard-negative entries (teach / deactivate). Site context through `PUT /api/site-context` | See README > Usage |
+| Dashboard | Hard-negative entries (label / deactivate). Site context through `PUT /api/site-context` | See README > Usage |
 
 Priority: `--config` > `VISD_CONFIG` > `config.yaml`. Keys you leave out fall back to the defaults below, so a per-site file only needs the values that differ:
 
@@ -59,6 +59,8 @@ The config is loaded and validated at start-up (see [Validation rules](#validati
 
 ### `path_a` — detector, tracker, physics gate
 
+The detector is a learned model with frozen weights. Its confidences are uncalibrated scores between 0 and 1, not probabilities, and each detector has its own scale. The "physics gate" is a set of hand-tuned motion and growth heuristics, not a physical model. Everything after the detector is a fixed rule.
+
 | Key | Default | Range | What it does | Tuning |
 |---|---|---|---|---|
 | `detector` | `"yolo"` | `yolo` \| `rtdetr` | Detector backend (both through Ultralytics). | `rtdetr` (RT-DETR-L) catches more faint smoke but takes ~6× longer per frame. `yolo` (YOLO11s) is fast but missed most smoke on low-res CCTV in our benchmark. **Re-check the thresholds after switching**: the confidence scales differ. |
@@ -70,9 +72,9 @@ The config is loaded and validated at start-up (see [Validation rules](#validati
 | `persistence_window_sec` | `3.0` | > 0 | Sliding window used for the track score and the physics gate. | Longer windows are steadier but slower to react. |
 | `min_persistence_frames` | `5` | 1 … `target_fps × persistence_window_sec` | Frames a track needs inside the window before the physics gate can pass. At 3 FPS × 3 s there are ~9 frames, so 5 means "seen in more than half of them". | Raise for fewer flicker false alarms. Lower for faster alarms. |
 | `track_score_top_k` | `3` | ≥ 1 | Track score = mean of the top-k detector confidences in the window. | k = 1 reacts to a single strong frame (fast, noisier). Larger k needs consistent confidence (steadier, slower). |
-| `min_area_growth_ratio` | `1.15` | > 1 | Physics cue 1: median box area of the last third of the window ÷ median of the first third. | Raise (1.25+) on sites with steady non-fire plumes such as steam. Lower (1.05) for slow smoke in large rooms. |
-| `min_flow_norm` | `0.010` | ≥ 0 | Physics cue 2: mean optical-flow magnitude inside the box ÷ box diagonal, per sampled frame. Direction-agnostic, so it works for smoke pushed sideways by wind or ventilation. | Raise where static fire-coloured objects (lamps, signs) cause pre-alarms. |
-| `min_upward_flow_norm` | `0.005` | ≥ 0 | Physics cue 3: mean upward flow ÷ box diagonal. | Raise for scenes with rising non-fire motion such as exhaust. |
+| `min_area_growth_ratio` | `1.15` | > 1 | Motion cue 1 (growth): median box area of the last third of the window ÷ median of the first third. | Raise (1.25+) on sites with steady non-fire plumes such as steam. Lower (1.05) for slow smoke in large rooms. |
+| `min_flow_norm` | `0.010` | ≥ 0 | Motion cue 2 (flow): mean optical-flow magnitude inside the box ÷ box diagonal, per sampled frame. Direction-agnostic, so it works for smoke pushed sideways by wind or ventilation. | Raise where static fire-coloured objects (lamps, signs) cause pre-alarms. |
+| `min_upward_flow_norm` | `0.005` | ≥ 0 | Motion cue 3 (upward flow): mean upward flow ÷ box diagonal. | Raise for scenes with rising non-fire motion such as exhaust. |
 | `pre_alarm_score` | `0.25` | `detect_conf` … `r2_low_conf_score` | Track score (with the gate passed) that raises an operator **pre-alarm** (amber). Pre-alarms never fire the relay. | Raise to get fewer operator pings. Lower for earlier warnings. |
 
 **How the physics gate decides:** it passes when the track has at least `min_persistence_frames` frames in the window **and at least one** of the three cues reaches its threshold (growth **or** flow **or** upward flow). Raising one cue's threshold only helps if the other two cues also fail on your nuisance.
@@ -91,7 +93,7 @@ The relay **latches** once fired and stays on until an operator resets it. There
 
 ### `hard_negative_memory`
 
-Operator-taught nuisances (steam vent, headlights, reflections). A matching **pre-alarm** is recorded but not notified. Relay alarms are never checked against this memory.
+A list of operator-labelled false positives (steam vent, headlights, reflections). This is retrieval, not training. VISD27 stores an OpenCLIP image embedding of each labelled crop in a FAISS index, and later compares new pre-alarms against it by cosine similarity and box overlap. No model weights change. A matching **pre-alarm** is recorded but not notified. Relay alarms are never checked against this memory.
 
 | Key | Default | Range | What it does | Tuning |
 |---|---|---|---|---|
@@ -102,14 +104,14 @@ Operator-taught nuisances (steam vent, headlights, reflections). A matching **pr
 | `similarity_threshold` | `0.88` | 0–1 (cosine) | Minimum embedding similarity to count as the same nuisance. | **Raise** (0.92) if real smoke gets muted near a taught nuisance. **Lower** (0.82) if the same nuisance keeps notifying. |
 | `spatial_iou_threshold` | `0.30` | 0–1 | The new box must also overlap the taught box by this IoU, so a nuisance at the door does not mute the same-looking thing elsewhere. | Raise for fixed cameras with precise positions. Lower for PTZ or wobbly mounts. |
 | `default_ttl_days` | `30` | > 0 | Entries expire after this many days, so the scene must be re-confirmed. | Shorter for seasonal nuisances. |
-| `max_entries_per_camera` | `50` | ≥ 1 | Cap on active entries per camera. Teaching more is refused. | Keep low: many entries mean an over-taught camera that may hide real events. |
-| `require_approver` | `true` | bool | Teaching needs a second person (approver). | Keep `true` outside lab use. |
+| `max_entries_per_camera` | `50` | ≥ 1 | Cap on active entries per camera. New entries are refused once it is reached. | Keep low: many entries mean an over-labelled camera that may hide real events. |
+| `require_approver` | `true` | bool | Adding an entry needs a second person (approver). | Keep `true` outside lab use. |
 
 A pre-alarm is muted only when an entry is **active, not expired, similarity ≥ `similarity_threshold` and box IoU ≥ `spatial_iou_threshold`**, all on the same camera.
 
 ### `path_b_vlm`
 
-The advisory VLM. It sets notification priority and the summary text only. Whatever it returns, times out or crashes on, the relay is unaffected (INV-1, INV-3).
+The advisory VLM, a generative model. It sets notification priority and the summary text only. It decodes greedily (temperature 0), but its output can still change with the model version, prompt and site context, and it can be wrong. Whatever it returns, times out or crashes on, the relay is unaffected (INV-1, INV-3).
 
 | Key | Default | Range | What it does | Tuning |
 |---|---|---|---|---|
@@ -167,7 +169,7 @@ Change one thing at a time, and check each change on the benchmark (see the work
 | A **high-score track never passes the physics gate** (large, slow plume) | `area_growth_ratio`, `mean_flow_norm`, `mean_upward_flow_norm` on the event | Lower `min_area_growth_ratio` (1.10) or `min_flow_norm` (0.006). Flow is divided by the box diagonal, so a box covering a whole frame needs smaller thresholds. |
 | **False relays** from lamps, signs, sunsets | Gate cues are small but the score is high | Raise `min_flow_norm` / `min_area_growth_ratio`; raise `r1_high_conf_score`; fine-tune the detector with these hard negatives. |
 | **Too many operator pings** for the same plume | Many pre-alarms with the same label | Raise `notifications.cooldown_sec` or `pre_alarm_score`. |
-| A **steam vent / headlights** keep notifying | Same place, same look | Teach it in the dashboard (**Not a fire? Teach it…**) and add a `site_context` line. |
+| A **steam vent / headlights** keep notifying | Same place, same look | Label it in the dashboard (**Not a fire? Teach it…**) and add a `site_context` line. |
 | **Real smoke muted** near a taught nuisance | `NOTIFICATION_SUPPRESSED_HNM` on a real event | Raise `similarity_threshold` and/or `spatial_iou_threshold`; deactivate the entry. (Relay alarms are never muted.) |
 | **Deadline misses** in the log / slow on Jetson | `Path A ms/frame` vs. `1000 / target_fps` | Use `yolo`, lower `imgsz`, or lower `target_fps`. Export a TensorRT engine. |
 | VLM verdicts **time out** | `vlm_status=timeout` | Raise `timeout_sec`, lower `crop_max_side_px` / `context_frame_max_side_px`, use a smaller model, set `keep_alive: "-1"`. |
@@ -191,7 +193,7 @@ With `r1_high_conf_score: 0.75`, R1 fires at 1.3 s. Loosening the tracker alone 
 3. **Baseline:** `python eval/benchmark.py --manifest eval/my_manifest.csv --config configs/my-site.yaml --no-vlm --tag baseline`.
 4. **Inspect misses and false alarms** in the dashboard (`python ui/server.py --config configs/my-site.yaml`). Open each event and read its track score and physics values.
 5. **Change one parameter**, re-run the benchmark with a new `--tag`, and compare `eval_summary_<tag>.md`. Accept only changes that improve the test split without adding missed hazards.
-6. **Teach hard negatives and write site context** only after Path A is tuned. They reduce operator noise, not relay alarms.
+6. **Label hard negatives and write site context** only after Path A is tuned. They reduce operator noise, not relay alarms.
 7. **Record** the final config and benchmark summary next to the deployment, so anyone can see why each value was chosen.
 
 > Rule of thumb: tune for **no missed fires first**, then reduce false relays with the physics gate and better training data, and only then reduce operator noise with the cooldown, hard negatives and the VLM.

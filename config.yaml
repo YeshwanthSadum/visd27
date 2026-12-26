@@ -22,11 +22,11 @@ path_a:
   persistence_window_sec: 3.0
   min_persistence_frames: 5        # Out of ~9 frames in 3 s at 3 FPS
   track_score_top_k: 3             # Track score = mean of top-k confidences in window
-  # Physics gate (normalized, direction-agnostic)
+  # "Physics gate": hand-tuned motion/growth heuristics (normalized, direction-agnostic), not a physical model
   min_area_growth_ratio: 1.15      # median(last third) / median(first third) of box areas
   min_flow_norm: 0.010             # mean flow magnitude / bbox diagonal, per sampled frame
   min_upward_flow_norm: 0.005      # mean (-dy) / bbox diagonal
-  # Relay rules (deterministic; only Path A)
+  # Relay rules: fixed thresholds on the track score (only Path A can fire the relay)
   relay_rules:
     r1_high_conf_score: 0.80       # R1: track score >= this and gate passed
     r2_low_conf_score: 0.40        # R2: track score >= this continuously ...
