@@ -17,6 +17,14 @@ A frozen object detector plus fixed rules raise the alarm. A local vision-langua
 
 </div>
 
+## What's inside
+
+The poster shows how the pieces fit: the alarm path, the wall between it and the advisory parts, the hard-negative memory, the VLM's evidence and the benchmark results. Click it for the full-size image.
+
+<a href="docs/poster/poster.png"><img src="https://cdn.jsdelivr.net/gh/YeshwanthSadum/visd27@main/docs/poster/poster.png" alt="VISD27 poster: architecture, alarm path, safety boundary, hard-negative memory, VLM annotation, results and edge deployment" width="100%"></a>
+
+<sub>A0 landscape poster. Also as [PDF](docs/poster/poster.pdf) and [HTML](docs/poster/poster.html).</sub>
+
 ---
 
 ## Why VISD27
@@ -113,8 +121,6 @@ These numbers come from the test split of `eval/manifest_cctv.csv`, fixed-camera
 RT-DETR-L caught two thirds of the events with one false relay. YOLO11s is six times faster but missed almost everything on these grainy 320×240 clips. Neither result is good enough yet. Both detectors use community weights trained on internet fire photos, and better CCTV training data ([#4](../../issues/4)) is the obvious next step.
 
 In both runs the advisory parts hid 0 real events, which is what INV-1 promises. Nine events is a tiny test set, so treat these as a sanity check, not a performance claim ([#5](../../issues/5)). Full tables are in [`eval_summary_cctv_det_rtdetr.md`](data/logs/eval_summary_cctv_det_rtdetr.md) and [`eval_summary_cctv_det_yolo.md`](data/logs/eval_summary_cctv_det_yolo.md).
-
-<p align="center"><a href="docs/poster/poster.png"><img src="https://cdn.jsdelivr.net/gh/YeshwanthSadum/visd27@main/docs/poster/poster.png" alt="VISD27 poster" width="60%"></a><br/><sub>Project poster (<a href="docs/poster/poster.pdf">PDF</a>)</sub></p>
 
 ---
 
