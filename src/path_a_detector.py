@@ -1,4 +1,4 @@
-"""Path A: YOLO11s detector + IoU tracker + physics gate + deterministic relay rules (spec §6.2).
+"""Path A: frozen learned detector (YOLO11s or RT-DETR-L) + IoU tracker + heuristic motion gate + fixed relay rules (spec §6.2).
 
 Path A is the only component allowed to decide a relay alarm. It emits CandidateEvents with
 `relay_rule` set; the pipeline then fires the relay. Nothing in Path B / HNM feeds back here.
