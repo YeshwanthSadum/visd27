@@ -1,0 +1,12 @@
+video_path,site_id,split,label,event_start_sec,duration_sec
+data/sample_videos/fire_0c49baf8-38e711ad.mp4,s01,calibration,1,0,
+data/sample_videos/fire_2202322837.mp4,s02,calibration,1,0,
+data/sample_videos/non_fire_1816720483_clip_001.mp4,s03,calibration,0,,
+data/sample_videos/non_fire_1885952980_clip_003.mp4,s04,calibration,0,,
+data/sample_videos/fire_1838133792.mp4,s05,test,1,0,
+data/sample_videos/fire_2392279700.mp4,s06,test,1,0,
+data/sample_videos/fire_16714831-hd_1080_1920_30fps.mp4,s07,test,1,0,
+data/sample_videos/fire_240_F_1243984490_0VnKlJGRR1o1RUgnFdQmENnp8xIPEMgT_ST.mp4,s08,test,1,0,
+data/sample_videos/non_fire_fire28_clip_007.mp4,s09,test,1,0,
+data/sample_videos/non_fire_1870284209_clip_003.mp4,s10,test,0,,
+data/sample_videos/non_fire_1946578184_clip_003.mp4,s11,test,0,,

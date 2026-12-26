@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Node / dashboard build (rebuild with: cd dashboard && npm ci && npm run build)
+node_modules/
+dashboard/dist/
+
+# Model weights and videos: fetched by scripts/download_assets.py
+models/*
+!models/.gitkeep
+*.pt
+*.engine
+*.onnx
+*.avi
+*.mkv
+data/sample_videos/*
+!data/sample_videos/.gitkeep
+data/cctv/visifire/
+data/cctv/sheets/
+
+# Runtime outputs
+data/batches/
+data/hard_negatives/*
+!data/hard_negatives/.gitkeep
+data/logs/*
+!data/logs/eval_metrics_cctv_det_*.json
+!data/logs/eval_summary_cctv_det_*.md
+*.log
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env

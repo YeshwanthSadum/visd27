@@ -1,0 +1,71 @@
+# VISD27 configuration. Every key is documented in docs/configuration.md (defaults, ranges, tuning).
+# Use a per-site copy with:  python ui/server.py --config configs/<site>.yaml   (or set VISD_CONFIG)
+
+camera_id: "cam01"
+
+ingestion:
+  target_fps: 3
+  ring_buffer_seconds: 10          # maxlen = target_fps * ring_buffer_seconds = 30
+
+path_a:
+  # Detector backend: "yolo" (default) or "rtdetr". Override per run with --detector.
+  # NOTE: confidence scales differ between backends; re-check the thresholds below
+  # (ideally via `eval/benchmark.py --calibrate`) before comparing them.
+  detector: "yolo"
+  model_paths:
+    yolo: "models/firedetect-11s.pt"       # YOLO11s fire/smoke (leeyunjai/yolo11-firedetect, demo only)
+    rtdetr: "models/fire_rtdetr.pt"        # RT-DETR-L fire/smoke (seawsurf/fire_rtdetr, FASDD_CV, demo only)
+  imgsz: 640
+  detect_conf: 0.25                # Minimum detector confidence to create/extend a track
+  iou_match_threshold: 0.25        # Loose IoU because smoke drifts/expands
+  track_expiry_sec: 2.0            # Drop tracks unseen for longer than this
+  persistence_window_sec: 3.0
+  min_persistence_frames: 5        # Out of ~9 frames in 3 s at 3 FPS
+  track_score_top_k: 3             # Track score = mean of top-k confidences in window
+  # Physics gate (normalized, direction-agnostic)
+  min_area_growth_ratio: 1.15      # median(last third) / median(first third) of box areas
+  min_flow_norm: 0.010             # mean flow magnitude / bbox diagonal, per sampled frame
+  min_upward_flow_norm: 0.005      # mean (-dy) / bbox diagonal
+  # Relay rules (deterministic; only Path A)
+  relay_rules:
+    r1_high_conf_score: 0.80       # R1: track score >= this and gate passed
+    r2_low_conf_score: 0.40        # R2: track score >= this continuously ...
+    r2_sustain_sec: 20.0           # ... for at least this long with gate passed
+  pre_alarm_score: 0.25            # Track score at which an operator pre-alarm notification is raised
+
+hard_negative_memory:
+  storage_dir: "data/hard_negatives"
+  embedder_model: "ViT-B-32"
+  embedder_pretrained: "laion2b_s34b_b79k"
+  crop_padding_frac: 0.05          # Tight crop: avoid embedding the background
+  similarity_threshold: 0.88
+  spatial_iou_threshold: 0.30
+  default_ttl_days: 30
+  max_entries_per_camera: 50
+  require_approver: true
+
+path_b_vlm:
+  provider: "ollama"
+  model_name: "qwen3-vl:4b-instruct"
+  timeout_sec: 30
+  num_crop_frames: 3               # Full-res crops at T-2s, T-1s, T0
+  crop_padding_frac: 0.50          # Generous padding so the VLM sees local context
+  crop_max_side_px: 512
+  context_frame_max_side_px: 768   # One downscaled full frame with the box drawn
+  max_queue: 4                     # Older pending requests are dropped (stale)
+  num_ctx: 8192                    # Ollama context window (3 crops + context frame > 4096 default)
+  keep_alive: "30m"                # Keep the VLM loaded between events
+  warmup: true                     # Load the VLM when the worker starts (avoids first-call timeout)
+  site_context:
+    - "White steam vents from the boiler pipe at the left of the image during normal operation."
+    - "Dark grey or black smoke near electrical panels or vehicles is critical."
+    - "Headlights and lens flare from the loading dock are common at night."
+
+notifications:
+  cooldown_sec: 15.0               # Applies to operator notifications only, never to the relay
+
+relay_mock:
+  log_path: "data/logs/relay_events.jsonl"
+
+logs:
+  dir: "data/logs"

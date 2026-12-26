@@ -1,0 +1,18 @@
+# Target Python 3.10+. Install torch with CUDA first if a GPU is available:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+ultralytics>=8.3.0
+opencv-python>=4.10.0
+numpy>=1.26.0
+pydantic>=2.7.0
+pyyaml>=6.0.1
+pillow>=10.3.0
+ollama>=0.4.0
+open-clip-torch>=2.26.0
+faiss-cpu>=1.8.0
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+httpx>=0.27
+pytest>=8.0.0
+huggingface_hub>=0.23.0
+imageio-ffmpeg       # bundled ffmpeg: H.264 previews of .avi clips in the dashboard

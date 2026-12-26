@@ -1,0 +1,278 @@
+{
+  "tag": "cctv_det_yolo",
+  "manifest": "manifest_cctv.csv",
+  "detector": "yolo",
+  "weights": "models/firedetect-11s.pt",
+  "vlm": false,
+  "vlm_model": "qwen3-vl:4b-instruct",
+  "calibrated": false,
+  "finished_at": 1798217173.95487,
+  "streams": {
+    "Mode 1: raw detector (conf >= R1)": {
+      "tp": 1,
+      "fn": 8,
+      "false_alarms": 0,
+      "neg_hours": 0.033657407407407414,
+      "fa_per_cam_hour": 0.0,
+      "recall": 0.1111111111111111,
+      "precision": 1.0,
+      "ttd_median": 2.700000000000001,
+      "ttd_p90": 2.700000000000001
+    },
+    "Mode 2: Path A relay alarms": {
+      "tp": 1,
+      "fn": 8,
+      "false_alarms": 0,
+      "neg_hours": 0.033657407407407414,
+      "fa_per_cam_hour": 0.0,
+      "recall": 0.1111111111111111,
+      "precision": 1.0,
+      "ttd_median": 96.7,
+      "ttd_p90": 96.7
+    },
+    "Mode 2: Path A operator notifications (no HNM/VLM)": {
+      "tp": 6,
+      "fn": 3,
+      "false_alarms": 5,
+      "neg_hours": 0.033657407407407414,
+      "fa_per_cam_hour": 148.55570839064646,
+      "recall": 0.6666666666666666,
+      "precision": 0.5454545454545454,
+      "ttd_median": 2.1666666666666665,
+      "ttd_p90": 10.770000000000003
+    },
+    "Mode 3: full system relay alarms (== mode 2 by INV-1)": {
+      "tp": 1,
+      "fn": 8,
+      "false_alarms": 0,
+      "neg_hours": 0.033657407407407414,
+      "fa_per_cam_hour": 0.0,
+      "recall": 0.1111111111111111,
+      "precision": 1.0,
+      "ttd_median": 96.7,
+      "ttd_p90": 96.7
+    },
+    "Mode 3: full system operator notifications": {
+      "tp": 6,
+      "fn": 3,
+      "false_alarms": 5,
+      "neg_hours": 0.033657407407407414,
+      "fa_per_cam_hour": 148.55570839064646,
+      "recall": 0.6666666666666666,
+      "precision": 0.5454545454545454,
+      "ttd_median": 2.1666666666666665,
+      "ttd_p90": 10.770000000000003
+    }
+  },
+  "missed_due_to_advisory": 0,
+  "path_a_ms": {
+    "mean": 19.49604231851295,
+    "p95": 32.48608000003514
+  },
+  "vlm_ms": {
+    "mean": null,
+    "p95": null
+  },
+  "vlm_statuses": {
+    "pending": 22,
+    "skipped_cooldown": 13
+  },
+  "clips": [
+    {
+      "video": "sBtFence2.avi",
+      "site_id": "fence",
+      "label": 1,
+      "event_start_sec": 9.0,
+      "duration_sec": 140.0,
+      "first_raw_alarm": 11.7,
+      "first_relay": 105.7,
+      "first_pathA_notif": 6.0,
+      "first_full_notif": 6.0,
+      "relay_ts": [
+        105.7
+      ],
+      "n_pathA_notif": 13,
+      "n_full_notif": 13,
+      "n_suppressed": 0,
+      "vlm_statuses": {
+        "pending": 8,
+        "skipped_cooldown": 5
+      }
+    },
+    {
+      "video": "sEmptyR2.avi",
+      "site_id": "emptyroom",
+      "label": 1,
+      "event_start_sec": 7.2,
+      "duration_sec": 23.9,
+      "first_raw_alarm": null,
+      "first_relay": null,
+      "first_pathA_notif": 12.04,
+      "first_full_notif": 12.04,
+      "relay_ts": [],
+      "n_pathA_notif": 1,
+      "n_full_notif": 1,
+      "n_suppressed": 0,
+      "vlm_statuses": {
+        "pending": 1
+      }
+    },
+    {
+      "video": "sMoky.avi",
+      "site_id": "backyard",
+      "label": 1,
+      "event_start_sec": 0.0,
+      "duration_sec": 60.0,
+      "first_raw_alarm": null,
+      "first_relay": null,
+      "first_pathA_notif": 1.33,
+      "first_full_notif": 1.33,
+      "relay_ts": [],
+      "n_pathA_notif": 9,
+      "n_full_notif": 9,
+      "n_suppressed": 0,
+      "vlm_statuses": {
+        "pending": 3,
+        "skipped_cooldown": 6
+      }
+    },
+    {
+      "video": "CarLights2.avi",
+      "site_id": "street2",
+      "label": 0,
+      "event_start_sec": null,
+      "duration_sec": 16.0,
+      "first_raw_alarm": null,
+      "first_relay": null,
+      "first_pathA_notif": null,
+      "first_full_notif": null,
+      "relay_ts": [],
+      "n_pathA_notif": 0,
+      "n_full_notif": 0,
+      "n_suppressed": 0,
+      "vlm_statuses": {}
+    },
+    {
+      "video": "TunnelAccident2.avi",
+      "site_id": "tunnel",
+      "label": 0,
+      "event_start_sec": null,
+      "duration_sec": 26.3,
+      "first_raw_alarm": null,
+      "first_relay": null,
+      "first_pathA_notif": null,
+      "first_full_notif": null,
+      "relay_ts": [],
+      "n_pathA_notif": 0,
+      "n_full_notif": 0,
+      "n_suppressed": 0,
+      "vlm_statuses": {}
+    },
+    {
+      "video": "Pelco_Colakli.avi",
+      "site_id": "forestptz",
+      "label": 1,
+      "event_start_sec": 3.0,
+      "duration_sec": 121.6,
+      "first_raw_alarm": null,
+      "first_relay": null,
+      "first_pathA_notif": 1.71,
+      "first_full_notif": 1.71,
+      "relay_ts": [],
+      "n_pathA_notif": 3,
+      "n_full_notif": 3,
+      "n_suppressed": 0,
+      "vlm_statuses": {
+        "pending": 3
+      }
+    },
+    {
+      "video": "ShorterIsyamNight.avi",
+      "site_id": "corridor",
+      "label": 1,
+      "event_start_sec": 51.0,
+      "duration_sec": 66.5,
+      "first_raw_alarm": null,
+      "first_relay": null,
+      "first_pathA_notif": 1.68,
+      "first_full_notif": 1.68,
+      "relay_ts": [],
+      "n_pathA_notif": 4,
+      "n_full_notif": 4,
+      "n_suppressed": 0,
+      "vlm_statuses": {
+        "pending": 3,
+        "skipped_cooldown": 1
+      }
+    },
+    {
+      "video": "fire1.avi",
+      "site_id": "garden",
+      "label": 1,
+      "event_start_sec": 11.5,
+      "duration_sec": 47.2,
+      "first_raw_alarm": null,
+      "first_relay": null,
+      "first_pathA_notif": 11.0,
+      "first_full_notif": 11.0,
+      "relay_ts": [],
+      "n_pathA_notif": 2,
+      "n_full_notif": 2,
+      "n_suppressed": 0,
+      "vlm_statuses": {
+        "pending": 2
+      }
+    },
+    {
+      "video": "sParkingLot.avi",
+      "site_id": "parking",
+      "label": 1,
+      "event_start_sec": 9.0,
+      "duration_sec": 69.0,
+      "first_raw_alarm": null,
+      "first_relay": null,
+      "first_pathA_notif": 12.0,
+      "first_full_notif": 12.0,
+      "relay_ts": [],
+      "n_pathA_notif": 3,
+      "n_full_notif": 3,
+      "n_suppressed": 0,
+      "vlm_statuses": {
+        "pending": 2,
+        "skipped_cooldown": 1
+      }
+    },
+    {
+      "video": "sWindow.avi",
+      "site_id": "window",
+      "label": 1,
+      "event_start_sec": 2.2,
+      "duration_sec": 16.3,
+      "first_raw_alarm": null,
+      "first_relay": null,
+      "first_pathA_notif": null,
+      "first_full_notif": null,
+      "relay_ts": [],
+      "n_pathA_notif": 0,
+      "n_full_notif": 0,
+      "n_suppressed": 0,
+      "vlm_statuses": {}
+    },
+    {
+      "video": "40m_PanFire_20060824.avi",
+      "site_id": "field40m",
+      "label": 1,
+      "event_start_sec": 0.0,
+      "duration_sec": 4.7,
+      "first_raw_alarm": null,
+      "first_relay": null,
+      "first_pathA_notif": null,
+      "first_full_notif": null,
+      "relay_ts": [],
+      "n_pathA_notif": 0,
+      "n_full_notif": 0,
+      "n_suppressed": 0,
+      "vlm_statuses": {}
+    }
+  ]
+}

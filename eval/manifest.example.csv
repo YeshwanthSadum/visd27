@@ -1,0 +1,5 @@
+video_path,site_id,split,label,event_start_sec,duration_sec
+data/sample_videos/siteA_steam_day1.mp4,siteA,calibration,0,,60
+data/sample_videos/siteA_fire_day1.mp4,siteA,calibration,1,12.0,45
+data/sample_videos/siteA_steam_day2.mp4,siteA,test,0,,60
+data/sample_videos/siteA_fire_day2.mp4,siteA,test,1,8.5,40
