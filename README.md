@@ -177,6 +177,8 @@ python ui/server.py --config configs/site.yaml   # per-site config (or set VISD_
 
 On Windows, `scripts\start_dashboard.bat` starts the server and opens the browser. It uses `.venv` if it exists, or the Python in `%VISD_PYTHON%`.
 
+On Linux and Jetson, `./scripts/start_dashboard.sh` does the same and passes any arguments to the server, for example `./scripts/start_dashboard.sh --detector rtdetr --port 8080`. It uses `.venv` if it exists, or `$VISD_PYTHON`, or `python3`. Press `Ctrl+C` to stop the server. Without a screen (for example over SSH), it prints the address and does not open a browser.
+
 What to try in the **Try** tab:
 
 1. **Run one clip.** Pick `sBehindtheFence.avi`, choose **RT-DETR-L** and press **Run detection** (or `Enter`). Relay alarms (red) and pre-alarms (amber) appear on the timeline and in **Events**. Smoke starts at 6.0 s.
@@ -234,7 +236,8 @@ visd27/
 │   ├── download_assets.py      # fetch weights and test clips
 │   ├── smoke_run.py            # headless run on a file or stream
 │   ├── hnm_check.py            # hard-negative memory acceptance check
-│   └── start_dashboard.bat     # Windows launcher
+│   ├── start_dashboard.bat     # Windows launcher
+│   └── start_dashboard.sh      # Linux / Jetson launcher
 ├── tests/                      # unit + safety-invariant tests (pytest)
 ├── data/                       # clips, logs, hard negatives (mostly git-ignored)
 ├── models/                     # detector weights (git-ignored)
