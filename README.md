@@ -21,7 +21,7 @@ A frozen object detector plus fixed rules raise the alarm. A local vision-langua
 
 The poster shows how the pieces fit: the alarm path, the wall between it and the advisory parts, the hard-negative memory, the VLM's evidence and the benchmark results. Click it for the full-size image.
 
-<a href="docs/poster/poster.png"><img src="https://cdn.jsdelivr.net/gh/YeshwanthSadum/visd27@main/docs/poster/poster.png" alt="VISD27 poster: architecture, alarm path, safety boundary, hard-negative memory, VLM annotation, results and edge deployment" width="100%"></a>
+<a href="docs/poster/poster.png"><img src="https://cdn.jsdelivr.net/gh/YeshwanthSadum/visd27@d65486aa78314f588a4d5d3f4e0c479bf9268e14/docs/poster/poster.png" alt="VISD27 poster: architecture, alarm path, safety boundary, hard-negative memory, VLM annotation, results and edge deployment" width="100%"></a>
 
 <sub>A0 landscape poster. Also as [PDF](docs/poster/poster.pdf) and [HTML](docs/poster/poster.html).</sub>
 
